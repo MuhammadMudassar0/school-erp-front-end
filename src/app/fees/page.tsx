@@ -27,7 +27,6 @@ import { StudentPicker } from '@/components/student-picker';
 import { useResourceList } from '@/hooks/use-resource-list';
 import { ApiError, feesApi, studentsApi } from '@/lib/api';
 import type { FeeInvoice, FeeInvoiceStatus, PaymentProvider } from '@/lib/types';
-import { useTenantId } from '@/lib/use-tenant-id';
 
 const STATUS_FILTERS: Array<'ALL' | FeeInvoiceStatus> = ['ALL', 'PENDING', 'PARTIALLY_PAID', 'PAID', 'OVERDUE'];
 const PAYMENT_PROVIDERS: PaymentProvider[] = ['JAZZCASH', 'EASYPAISA', 'RAAST', 'CASH'];
@@ -36,21 +35,19 @@ const EMPTY_INVOICE_FORM = { studentId: '', amount: '', dueDate: '' };
 const EMPTY_PAYMENT_FORM = { provider: 'CASH' as PaymentProvider, providerRef: '', amount: '' };
 
 export default function FeesPage() {
-  const { tenantId } = useTenantId();
-
   const [filterStudentId, setFilterStudentId] = useState('ALL');
   const [filterStatus, setFilterStatus] = useState<'ALL' | FeeInvoiceStatus>('ALL');
 
   const invoices = useResourceList(
     () =>
-      feesApi.list(tenantId, {
+      feesApi.list({
         studentId: filterStudentId === 'ALL' ? undefined : filterStudentId,
         status: filterStatus === 'ALL' ? undefined : filterStatus,
       }),
-    [tenantId, filterStudentId, filterStatus],
+    [filterStudentId, filterStatus],
   );
 
-  const defaulters = useResourceList(() => feesApi.listDefaulters(tenantId), [tenantId]);
+  const defaulters = useResourceList(() => feesApi.listDefaulters(), []);
   const sortedDefaulters = useMemo(
     () => [...defaulters.data].sort((a, b) => b.daysOverdue - a.daysOverdue),
     [defaulters.data],
@@ -58,7 +55,7 @@ export default function FeesPage() {
 
   // Looked up once per page so the invoice/defaulter tables can show a
   // student's name instead of a raw ID, without each row fetching its own.
-  const students = useResourceList(() => studentsApi.list(tenantId), [tenantId]);
+  const students = useResourceList(() => studentsApi.list(), []);
   const studentLabel = (studentId: string) => {
     const student = students.data.find((s) => s.id === studentId);
     return student ? `${student.firstName} ${student.lastName}` : studentId;
@@ -76,7 +73,6 @@ export default function FeesPage() {
     setCreating(true);
     try {
       await feesApi.create({
-        tenantId,
         studentId: invoiceForm.studentId,
         amount: Number(invoiceForm.amount),
         dueDate: invoiceForm.dueDate,
@@ -120,10 +116,6 @@ export default function FeesPage() {
     } finally {
       setRecordingPayment(false);
     }
-  }
-
-  if (!tenantId) {
-    return <EmptyState message="Set a Tenant ID above to view fees." />;
   }
 
   return (

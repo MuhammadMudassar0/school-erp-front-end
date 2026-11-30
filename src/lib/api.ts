@@ -4,6 +4,7 @@ import type {
   AttendanceRecord,
   AttendanceStatus,
   AttendanceSummary,
+  AuthTokens,
   CreateAdmissionInput,
   CreateExamInput,
   CreateFeeInvoiceInput,
@@ -16,6 +17,7 @@ import type {
   FeeInvoice,
   FeeInvoiceStatus,
   FeePayment,
+  LoginInput,
   MarkAttendanceInput,
   MarkBulkAttendanceInput,
   Notification,
@@ -24,11 +26,14 @@ import type {
   PromoteStudentInput,
   RecordPaymentInput,
   RecordResultInput,
+  RegisterInput,
   SendNotificationInput,
   Student,
   StudentStatus,
   UpdateDeliveryStatusInput,
+  User,
 } from './types';
+import { clearToken, getToken } from './auth-token';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
@@ -43,12 +48,22 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getToken();
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...init?.headers,
+    },
   });
 
   if (!res.ok) {
+    if (res.status === 401) {
+      // The token is missing, invalid, or expired — there's no refresh flow,
+      // so the only recovery is signing in again.
+      clearToken();
+    }
     const body = await res.json().catch(() => null);
     const message = Array.isArray(body?.message)
       ? body.message.join(', ')
@@ -71,9 +86,16 @@ function buildQuery(params: Record<string, string | undefined>): string {
   return qs ? `?${qs}` : '';
 }
 
+export const authApi = {
+  login: (input: LoginInput) =>
+    request<AuthTokens>('/auth/login', { method: 'POST', body: JSON.stringify(input) }),
+  register: (input: RegisterInput) =>
+    request<AuthTokens>('/auth/register', { method: 'POST', body: JSON.stringify(input) }),
+  me: () => request<User>('/auth/me'),
+};
+
 export const admissionsApi = {
-  list: (tenantId: string, status?: AdmissionStatus) =>
-    request<Admission[]>(`/admissions${buildQuery({ tenantId, status })}`),
+  list: (status?: AdmissionStatus) => request<Admission[]>(`/admissions${buildQuery({ status })}`),
   get: (id: string) => request<Admission>(`/admissions/${id}`),
   create: (input: CreateAdmissionInput) =>
     request<Admission>('/admissions', { method: 'POST', body: JSON.stringify(input) }),
@@ -85,8 +107,8 @@ export const admissionsApi = {
 };
 
 export const studentsApi = {
-  list: (tenantId: string, classLabel?: string, status?: StudentStatus) =>
-    request<Student[]>(`/sis/students${buildQuery({ tenantId, classLabel, status })}`),
+  list: (classLabel?: string, status?: StudentStatus) =>
+    request<Student[]>(`/sis/students${buildQuery({ classLabel, status })}`),
   get: (id: string) => request<Student>(`/sis/students/${id}`),
   create: (input: CreateStudentInput) =>
     request<Student>('/sis/students', { method: 'POST', body: JSON.stringify(input) }),
@@ -102,11 +124,8 @@ export const studentsApi = {
 };
 
 export const attendanceApi = {
-  list: (
-    tenantId: string,
-    filters?: { studentId?: string; status?: AttendanceStatus; from?: string; to?: string },
-  ) =>
-    request<AttendanceRecord[]>(`/attendance${buildQuery({ tenantId, ...filters })}`),
+  list: (filters?: { studentId?: string; status?: AttendanceStatus; from?: string; to?: string }) =>
+    request<AttendanceRecord[]>(`/attendance${buildQuery({ ...filters })}`),
   get: (id: string) => request<AttendanceRecord>(`/attendance/${id}`),
   mark: (input: MarkAttendanceInput) =>
     request<AttendanceRecord>('/attendance', { method: 'POST', body: JSON.stringify(input) }),
@@ -115,13 +134,13 @@ export const attendanceApi = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
-  summary: (tenantId: string, studentId: string) =>
-    request<AttendanceSummary>(`/attendance/summary${buildQuery({ tenantId, studentId })}`),
+  summary: (studentId: string) =>
+    request<AttendanceSummary>(`/attendance/summary${buildQuery({ studentId })}`),
 };
 
 export const feesApi = {
-  list: (tenantId: string, filters?: { studentId?: string; status?: FeeInvoiceStatus }) =>
-    request<FeeInvoice[]>(`/fees/invoices${buildQuery({ tenantId, ...filters })}`),
+  list: (filters?: { studentId?: string; status?: FeeInvoiceStatus }) =>
+    request<FeeInvoice[]>(`/fees/invoices${buildQuery({ ...filters })}`),
   get: (id: string) => request<FeeInvoice>(`/fees/invoices/${id}`),
   create: (input: CreateFeeInvoiceInput) =>
     request<FeeInvoice>('/fees/invoices', { method: 'POST', body: JSON.stringify(input) }),
@@ -130,12 +149,11 @@ export const feesApi = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
-  listDefaulters: (tenantId: string) =>
-    request<FeeDefaulter[]>(`/fees/invoices/defaulters${buildQuery({ tenantId })}`),
+  listDefaulters: () => request<FeeDefaulter[]>('/fees/invoices/defaulters'),
 };
 
 export const examsApi = {
-  list: (tenantId: string) => request<Exam[]>(`/exams${buildQuery({ tenantId })}`),
+  list: () => request<Exam[]>('/exams'),
   get: (id: string) => request<Exam>(`/exams/${id}`),
   create: (input: CreateExamInput) =>
     request<Exam>('/exams', { method: 'POST', body: JSON.stringify(input) }),
@@ -145,15 +163,13 @@ export const examsApi = {
       body: JSON.stringify(input),
     }),
   rankList: (examId: string) => request<ExamRankListEntry[]>(`/exams/${examId}/rank-list`),
-  resultsForStudent: (tenantId: string, studentId: string) =>
-    request<ExamResultWithExam[]>(`/exams/results${buildQuery({ tenantId, studentId })}`),
+  resultsForStudent: (studentId: string) =>
+    request<ExamResultWithExam[]>(`/exams/results${buildQuery({ studentId })}`),
 };
 
 export const notificationsApi = {
-  list: (
-    tenantId: string,
-    filters?: { recipientPhone?: string; channel?: NotificationChannel; status?: NotificationStatus },
-  ) => request<Notification[]>(`/notifications${buildQuery({ tenantId, ...filters })}`),
+  list: (filters?: { recipientPhone?: string; channel?: NotificationChannel; status?: NotificationStatus }) =>
+    request<Notification[]>(`/notifications${buildQuery({ ...filters })}`),
   get: (id: string) => request<Notification>(`/notifications/${id}`),
   send: (input: SendNotificationInput) =>
     request<Notification>('/notifications', { method: 'POST', body: JSON.stringify(input) }),

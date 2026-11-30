@@ -26,7 +26,6 @@ import { StudentPicker } from '@/components/student-picker';
 import { useResourceList } from '@/hooks/use-resource-list';
 import { ApiError, examsApi, studentsApi } from '@/lib/api';
 import type { Exam, ExamScheme, OALevelGrade } from '@/lib/types';
-import { useTenantId } from '@/lib/use-tenant-id';
 
 const SCHEMES: ExamScheme[] = ['LOCAL_BOARD', 'O_A_LEVEL'];
 const O_A_LEVEL_GRADES: OALevelGrade[] = ['A*', 'A', 'B', 'C', 'D', 'E'];
@@ -35,13 +34,11 @@ const EMPTY_EXAM_FORM = { name: '', board: '', scheme: 'LOCAL_BOARD' as ExamSche
 const EMPTY_RESULT_FORM = { studentId: '', marks: '', letterGrade: 'A' as OALevelGrade };
 
 export default function ExamsPage() {
-  const { tenantId } = useTenantId();
-
-  const exams = useResourceList(() => examsApi.list(tenantId), [tenantId]);
+  const exams = useResourceList(() => examsApi.list(), []);
 
   // Looked up once per page so rank lists and the student report can show
   // names instead of raw IDs, without each row fetching its own.
-  const students = useResourceList(() => studentsApi.list(tenantId), [tenantId]);
+  const students = useResourceList(() => studentsApi.list(), []);
   const studentLabel = (studentId: string) => {
     const student = students.data.find((s) => s.id === studentId);
     return student ? `${student.firstName} ${student.lastName}` : studentId;
@@ -63,7 +60,6 @@ export default function ExamsPage() {
     setCreating(true);
     try {
       await examsApi.create({
-        tenantId,
         name: examForm.name,
         board: examForm.board,
         scheme: examForm.scheme,
@@ -115,13 +111,9 @@ export default function ExamsPage() {
 
   const [reportStudentId, setReportStudentId] = useState('');
   const report = useResourceList(
-    () => (reportStudentId ? examsApi.resultsForStudent(tenantId, reportStudentId) : Promise.resolve([])),
-    [tenantId, reportStudentId],
+    () => (reportStudentId ? examsApi.resultsForStudent(reportStudentId) : Promise.resolve([])),
+    [reportStudentId],
   );
-
-  if (!tenantId) {
-    return <EmptyState message="Set a Tenant ID above to view exams." />;
-  }
 
   return (
     <div className="space-y-8">

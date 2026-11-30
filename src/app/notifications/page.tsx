@@ -19,7 +19,6 @@ import { StatusBadge } from '@/components/status-badge';
 import { useResourceList } from '@/hooks/use-resource-list';
 import { ApiError, notificationsApi } from '@/lib/api';
 import type { Notification, NotificationChannel, NotificationStatus, NotificationTemplate } from '@/lib/types';
-import { useTenantId } from '@/lib/use-tenant-id';
 
 const CHANNELS: NotificationChannel[] = ['WHATSAPP', 'SMS', 'PUSH'];
 const TEMPLATES: NotificationTemplate[] = [
@@ -54,20 +53,18 @@ function parsePayload(text: string): Record<string, string> {
 }
 
 export default function NotificationsPage() {
-  const { tenantId } = useTenantId();
-
   const [filterPhone, setFilterPhone] = useState('');
   const [filterChannel, setFilterChannel] = useState<'ALL' | NotificationChannel>('ALL');
   const [filterStatus, setFilterStatus] = useState<'ALL' | NotificationStatus>('ALL');
 
   const notifications = useResourceList(
     () =>
-      notificationsApi.list(tenantId, {
+      notificationsApi.list({
         recipientPhone: filterPhone || undefined,
         channel: filterChannel === 'ALL' ? undefined : filterChannel,
         status: filterStatus === 'ALL' ? undefined : filterStatus,
       }),
-    [tenantId, filterPhone, filterChannel, filterStatus],
+    [filterPhone, filterChannel, filterStatus],
   );
 
   const [sendForm, setSendForm] = useState(EMPTY_SEND_FORM);
@@ -81,7 +78,6 @@ export default function NotificationsPage() {
     setSending(true);
     try {
       const result = await notificationsApi.send({
-        tenantId,
         recipientPhone: sendForm.recipientPhone,
         channel: sendForm.channel,
         template: sendForm.template,
@@ -123,10 +119,6 @@ export default function NotificationsPage() {
     } finally {
       setActingOn(null);
     }
-  }
-
-  if (!tenantId) {
-    return <EmptyState message="Set a Tenant ID above to view notifications." />;
   }
 
   return (

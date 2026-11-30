@@ -19,15 +19,12 @@ import { StatusBadge } from '@/components/status-badge';
 import { useResourceList } from '@/hooks/use-resource-list';
 import { ApiError, attendanceApi, studentsApi } from '@/lib/api';
 import type { AttendanceStatus, AttendanceSummary, CapturedBy } from '@/lib/types';
-import { useTenantId } from '@/lib/use-tenant-id';
 
 const ATTENDANCE_STATUSES: AttendanceStatus[] = ['PRESENT', 'ABSENT', 'LATE', 'LEAVE'];
 const CAPTURE_METHODS: CapturedBy[] = ['manual', 'biometric', 'rfid', 'qr', 'facial'];
 const STATUS_FILTERS: Array<'ALL' | AttendanceStatus> = ['ALL', ...ATTENDANCE_STATUSES];
 
 export default function AttendancePage() {
-  const { tenantId } = useTenantId();
-
   // Bulk marking
   const [markDate, setMarkDate] = useState('');
   useEffect(() => {
@@ -43,8 +40,8 @@ export default function AttendancePage() {
   const [submitting, setSubmitting] = useState(false);
 
   const roster = useResourceList(
-    () => studentsApi.list(tenantId, markClassFilter || undefined, 'ACTIVE'),
-    [tenantId, markClassFilter],
+    () => studentsApi.list(markClassFilter || undefined, 'ACTIVE'),
+    [markClassFilter],
   );
 
   // Attendance log
@@ -55,13 +52,13 @@ export default function AttendancePage() {
 
   const log = useResourceList(
     () =>
-      attendanceApi.list(tenantId, {
+      attendanceApi.list({
         studentId: logStudentId || undefined,
         status: logStatusFilter === 'ALL' ? undefined : logStatusFilter,
         from: logFrom || undefined,
         to: logTo || undefined,
       }),
-    [tenantId, logStudentId, logStatusFilter, logFrom, logTo],
+    [logStudentId, logStatusFilter, logFrom, logTo],
   );
 
   // Summary lookup — deliberately a manual, button-triggered fetch rather than
@@ -81,7 +78,7 @@ export default function AttendancePage() {
     }
     setSubmitting(true);
     try {
-      await attendanceApi.markBulk({ tenantId, date: markDate, capturedBy, records });
+      await attendanceApi.markBulk({ date: markDate, capturedBy, records });
       toast.success(`Marked attendance for ${records.length} student(s)`);
       log.refetch();
     } catch (err) {
@@ -96,16 +93,12 @@ export default function AttendancePage() {
     setSummaryLoading(true);
     setSummary(null);
     try {
-      setSummary(await attendanceApi.summary(tenantId, summaryStudentId));
+      setSummary(await attendanceApi.summary(summaryStudentId));
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Failed to load summary');
     } finally {
       setSummaryLoading(false);
     }
-  }
-
-  if (!tenantId) {
-    return <EmptyState message="Set a Tenant ID above to view attendance." />;
   }
 
   return (

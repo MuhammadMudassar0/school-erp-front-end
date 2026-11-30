@@ -2,9 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { useTenantId } from '@/lib/use-tenant-id';
+import { Button } from '@/components/ui/button';
+import { useAuth } from '@/lib/auth-context';
 import { cn } from '@/lib/utils';
 
 const LINKS = [
@@ -19,7 +18,17 @@ const LINKS = [
 
 export function AppHeader() {
   const pathname = usePathname();
-  const { tenantId, setTenantId } = useTenantId();
+  const { user, logout } = useAuth();
+
+  if (!user) {
+    return (
+      <header className="border-b">
+        <div className="mx-auto flex max-w-5xl items-center px-4 py-3">
+          <span className="font-semibold">School ERP</span>
+        </div>
+      </header>
+    );
+  }
 
   return (
     <header className="border-b">
@@ -39,17 +48,13 @@ export function AppHeader() {
             </Link>
           ))}
         </nav>
-        <div className="flex items-center gap-2">
-          <Label htmlFor="tenant-id" className="text-xs text-muted-foreground">
-            Tenant ID
-          </Label>
-          <Input
-            id="tenant-id"
-            value={tenantId}
-            onChange={(e) => setTenantId(e.target.value)}
-            placeholder="test-tenant-1"
-            className="h-8 w-48"
-          />
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-muted-foreground">
+            {user.email} ({user.role})
+          </span>
+          <Button variant="outline" size="sm" onClick={logout}>
+            Log out
+          </Button>
         </div>
       </div>
     </header>

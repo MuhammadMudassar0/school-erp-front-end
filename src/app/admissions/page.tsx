@@ -26,7 +26,6 @@ import { StatusBadge } from '@/components/status-badge';
 import { useResourceList } from '@/hooks/use-resource-list';
 import { admissionsApi, ApiError } from '@/lib/api';
 import { ADMISSION_TRANSITIONS, type AdmissionStatus, type Quota } from '@/lib/types';
-import { useTenantId } from '@/lib/use-tenant-id';
 
 const STATUS_FILTERS: Array<'ALL' | AdmissionStatus> = [
   'ALL',
@@ -50,21 +49,20 @@ const EMPTY_FORM = {
 };
 
 export default function AdmissionsPage() {
-  const { tenantId } = useTenantId();
   const [statusFilter, setStatusFilter] = useState<'ALL' | AdmissionStatus>('ALL');
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
 
   const { data, loading, error, refetch } = useResourceList(
-    () => admissionsApi.list(tenantId, statusFilter === 'ALL' ? undefined : statusFilter),
-    [tenantId, statusFilter],
+    () => admissionsApi.list(statusFilter === 'ALL' ? undefined : statusFilter),
+    [statusFilter],
   );
 
   async function handleCreate() {
     setSubmitting(true);
     try {
-      await admissionsApi.create({ tenantId, applicant: form });
+      await admissionsApi.create({ applicant: form });
       toast.success('Application submitted');
       setOpen(false);
       setForm(EMPTY_FORM);
@@ -84,10 +82,6 @@ export default function AdmissionsPage() {
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Failed to update status');
     }
-  }
-
-  if (!tenantId) {
-    return <EmptyState message="Set a Tenant ID above to view admissions." />;
   }
 
   return (

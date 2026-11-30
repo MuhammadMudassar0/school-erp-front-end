@@ -26,7 +26,6 @@ import { StatusBadge } from '@/components/status-badge';
 import { useResourceList } from '@/hooks/use-resource-list';
 import { ApiError, studentsApi } from '@/lib/api';
 import type { Student, StudentStatus } from '@/lib/types';
-import { useTenantId } from '@/lib/use-tenant-id';
 
 const STATUS_FILTERS: Array<'ALL' | StudentStatus> = ['ALL', 'ACTIVE', 'GRADUATED', 'TRANSFERRED_OUT'];
 
@@ -41,7 +40,6 @@ const EMPTY_FORM = {
 };
 
 export default function StudentsPage() {
-  const { tenantId } = useTenantId();
   const [classFilter, setClassFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | StudentStatus>('ALL');
   const [open, setOpen] = useState(false);
@@ -51,19 +49,14 @@ export default function StudentsPage() {
   const [promoteForm, setPromoteForm] = useState({ classLabel: '', section: '' });
 
   const { data, loading, error, refetch } = useResourceList(
-    () =>
-      studentsApi.list(
-        tenantId,
-        classFilter || undefined,
-        statusFilter === 'ALL' ? undefined : statusFilter,
-      ),
-    [tenantId, classFilter, statusFilter],
+    () => studentsApi.list(classFilter || undefined, statusFilter === 'ALL' ? undefined : statusFilter),
+    [classFilter, statusFilter],
   );
 
   async function handleCreate() {
     setSubmitting(true);
     try {
-      await studentsApi.create({ ...form, section: form.section || undefined, tenantId });
+      await studentsApi.create({ ...form, section: form.section || undefined });
       toast.success('Student created');
       setOpen(false);
       setForm(EMPTY_FORM);
@@ -108,10 +101,6 @@ export default function StudentsPage() {
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Failed to transfer out student');
     }
-  }
-
-  if (!tenantId) {
-    return <EmptyState message="Set a Tenant ID above to view students." />;
   }
 
   return (

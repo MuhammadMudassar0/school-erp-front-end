@@ -1,3 +1,38 @@
+export type UserRole =
+  | 'SUPER_ADMIN'
+  | 'TRUST_ADMIN'
+  | 'CAMPUS_ADMIN'
+  | 'TEACHER'
+  | 'ACCOUNTANT'
+  | 'PARENT'
+  | 'STUDENT';
+
+export interface User {
+  id: string;
+  tenantId: string;
+  email: string;
+  phone: string | null;
+  role: UserRole;
+}
+
+export interface AuthTokens {
+  accessToken: string;
+  expiresIn: number;
+}
+
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
+export interface RegisterInput {
+  tenantId: string;
+  email: string;
+  password: string;
+  role: UserRole;
+  phone?: string;
+}
+
 export type AdmissionStatus = 'APPLIED' | 'WAITLISTED' | 'OFFERED' | 'ENROLLED' | 'REJECTED';
 
 export type Quota = 'GENERAL' | 'EWS' | 'DG';
@@ -21,7 +56,6 @@ export interface Admission {
 }
 
 export interface CreateAdmissionInput {
-  tenantId: string;
   applicant: Omit<Applicant, 'quota'> & { quota?: Quota };
 }
 
@@ -50,7 +84,6 @@ export interface Student {
 }
 
 export interface CreateStudentInput {
-  tenantId: string;
   firstName: string;
   lastName: string;
   dateOfBirth: string;
@@ -80,7 +113,6 @@ export interface AttendanceRecord {
 }
 
 export interface MarkAttendanceInput {
-  tenantId: string;
   studentId: string;
   date: string;
   status: AttendanceStatus;
@@ -88,7 +120,6 @@ export interface MarkAttendanceInput {
 }
 
 export interface MarkBulkAttendanceInput {
-  tenantId: string;
   date: string;
   capturedBy: CapturedBy;
   records: Array<{ studentId: string; status: AttendanceStatus }>;
@@ -134,7 +165,6 @@ export interface FeeDefaulter extends FeeInvoice {
 }
 
 export interface CreateFeeInvoiceInput {
-  tenantId: string;
   studentId: string;
   amount: number;
   dueDate: string;
@@ -161,7 +191,6 @@ export interface Exam {
 }
 
 export interface CreateExamInput {
-  tenantId: string;
   name: string;
   board: string;
   scheme: ExamScheme;
@@ -215,7 +244,6 @@ export interface Notification {
 }
 
 export interface SendNotificationInput {
-  tenantId: string;
   recipientPhone: string;
   channel: NotificationChannel;
   template: NotificationTemplate;

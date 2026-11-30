@@ -3,7 +3,6 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useResourceList } from '@/hooks/use-resource-list';
 import { studentsApi } from '@/lib/api';
-import { useTenantId } from '@/lib/use-tenant-id';
 
 export function StudentPicker({
   value,
@@ -16,8 +15,7 @@ export function StudentPicker({
   placeholder?: string;
   allowAll?: boolean;
 }) {
-  const { tenantId } = useTenantId();
-  const { data } = useResourceList(() => studentsApi.list(tenantId), [tenantId]);
+  const { data } = useResourceList(() => studentsApi.list(), []);
 
   return (
     <Select value={value} onValueChange={(v) => onChange(v as string)}>
