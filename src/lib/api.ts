@@ -5,10 +5,16 @@ import type {
   AttendanceStatus,
   AttendanceSummary,
   CreateAdmissionInput,
+  CreateFeeInvoiceInput,
   CreateStudentInput,
+  FeeDefaulter,
+  FeeInvoice,
+  FeeInvoiceStatus,
+  FeePayment,
   MarkAttendanceInput,
   MarkBulkAttendanceInput,
   PromoteStudentInput,
+  RecordPaymentInput,
   Student,
   StudentStatus,
 } from './types';
@@ -100,4 +106,19 @@ export const attendanceApi = {
     }),
   summary: (tenantId: string, studentId: string) =>
     request<AttendanceSummary>(`/attendance/summary${buildQuery({ tenantId, studentId })}`),
+};
+
+export const feesApi = {
+  list: (tenantId: string, filters?: { studentId?: string; status?: FeeInvoiceStatus }) =>
+    request<FeeInvoice[]>(`/fees/invoices${buildQuery({ tenantId, ...filters })}`),
+  get: (id: string) => request<FeeInvoice>(`/fees/invoices/${id}`),
+  create: (input: CreateFeeInvoiceInput) =>
+    request<FeeInvoice>('/fees/invoices', { method: 'POST', body: JSON.stringify(input) }),
+  recordPayment: (invoiceId: string, input: RecordPaymentInput) =>
+    request<FeePayment>(`/fees/invoices/${invoiceId}/payments`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  listDefaulters: (tenantId: string) =>
+    request<FeeDefaulter[]>(`/fees/invoices/defaulters${buildQuery({ tenantId })}`),
 };

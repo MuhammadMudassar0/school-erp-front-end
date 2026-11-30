@@ -104,3 +104,44 @@ export interface AttendanceSummary {
   leave: number;
   attendancePercentage: number;
 }
+
+export type FeeInvoiceStatus = 'PENDING' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE';
+
+export type PaymentProvider = 'JAZZCASH' | 'EASYPAISA' | 'RAAST' | 'CASH';
+
+export interface FeePayment {
+  id: string;
+  invoiceId: string;
+  provider: PaymentProvider;
+  providerRef: string | null;
+  amount: string;
+  paidAt: string;
+}
+
+export interface FeeInvoice {
+  id: string;
+  tenantId: string;
+  studentId: string;
+  amount: string;
+  dueDate: string;
+  status: FeeInvoiceStatus;
+  createdAt: string;
+  payments?: FeePayment[];
+}
+
+export interface FeeDefaulter extends FeeInvoice {
+  daysOverdue: number;
+}
+
+export interface CreateFeeInvoiceInput {
+  tenantId: string;
+  studentId: string;
+  amount: number;
+  dueDate: string;
+}
+
+export interface RecordPaymentInput {
+  provider: PaymentProvider;
+  providerRef?: string;
+  amount: number;
+}
