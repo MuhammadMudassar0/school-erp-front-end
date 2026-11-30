@@ -13,6 +13,7 @@ const LINKS = [
   { href: '/students', label: 'Students' },
   { href: '/attendance', label: 'Attendance' },
   { href: '/fees', label: 'Fees' },
+  { href: '/exams', label: 'Exams' },
 ];
 
 export function AppHeader() {

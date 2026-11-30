@@ -5,8 +5,13 @@ import type {
   AttendanceStatus,
   AttendanceSummary,
   CreateAdmissionInput,
+  CreateExamInput,
   CreateFeeInvoiceInput,
   CreateStudentInput,
+  Exam,
+  ExamRankListEntry,
+  ExamResult,
+  ExamResultWithExam,
   FeeDefaulter,
   FeeInvoice,
   FeeInvoiceStatus,
@@ -15,6 +20,7 @@ import type {
   MarkBulkAttendanceInput,
   PromoteStudentInput,
   RecordPaymentInput,
+  RecordResultInput,
   Student,
   StudentStatus,
 } from './types';
@@ -121,4 +127,19 @@ export const feesApi = {
     }),
   listDefaulters: (tenantId: string) =>
     request<FeeDefaulter[]>(`/fees/invoices/defaulters${buildQuery({ tenantId })}`),
+};
+
+export const examsApi = {
+  list: (tenantId: string) => request<Exam[]>(`/exams${buildQuery({ tenantId })}`),
+  get: (id: string) => request<Exam>(`/exams/${id}`),
+  create: (input: CreateExamInput) =>
+    request<Exam>('/exams', { method: 'POST', body: JSON.stringify(input) }),
+  recordResult: (examId: string, input: RecordResultInput) =>
+    request<ExamResult>(`/exams/${examId}/results`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  rankList: (examId: string) => request<ExamRankListEntry[]>(`/exams/${examId}/rank-list`),
+  resultsForStudent: (tenantId: string, studentId: string) =>
+    request<ExamResultWithExam[]>(`/exams/results${buildQuery({ tenantId, studentId })}`),
 };

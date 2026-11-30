@@ -145,3 +145,50 @@ export interface RecordPaymentInput {
   providerRef?: string;
   amount: number;
 }
+
+export type ExamScheme = 'LOCAL_BOARD' | 'O_A_LEVEL';
+
+export type OALevelGrade = 'A*' | 'A' | 'B' | 'C' | 'D' | 'E';
+
+export interface Exam {
+  id: string;
+  tenantId: string;
+  name: string;
+  board: string;
+  scheme: ExamScheme;
+  totalMarks: number | null;
+  createdAt: string;
+}
+
+export interface CreateExamInput {
+  tenantId: string;
+  name: string;
+  board: string;
+  scheme: ExamScheme;
+  totalMarks?: number;
+}
+
+export interface ExamResult {
+  id: string;
+  tenantId: string;
+  examId: string;
+  studentId: string;
+  marks: number | null;
+  letterGrade: OALevelGrade | null;
+  equivalentPercentage: number | null;
+  grade: string | null;
+}
+
+export interface ExamRankListEntry extends ExamResult {
+  score: number;
+}
+
+export interface ExamResultWithExam extends ExamResult {
+  exam: Exam;
+}
+
+export interface RecordResultInput {
+  studentId: string;
+  marks?: number;
+  letterGrade?: OALevelGrade;
+}
