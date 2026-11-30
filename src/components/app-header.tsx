@@ -14,6 +14,7 @@ const LINKS = [
   { href: '/attendance', label: 'Attendance' },
   { href: '/fees', label: 'Fees' },
   { href: '/exams', label: 'Exams' },
+  { href: '/notifications', label: 'Notifications' },
 ];
 
 export function AppHeader() {

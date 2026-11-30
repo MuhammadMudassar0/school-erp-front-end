@@ -1,7 +1,13 @@
 import { Badge } from '@/components/ui/badge';
-import type { AdmissionStatus, AttendanceStatus, FeeInvoiceStatus, StudentStatus } from '@/lib/types';
+import type {
+  AdmissionStatus,
+  AttendanceStatus,
+  FeeInvoiceStatus,
+  NotificationStatus,
+  StudentStatus,
+} from '@/lib/types';
 
-type Status = AdmissionStatus | StudentStatus | AttendanceStatus | FeeInvoiceStatus;
+type Status = AdmissionStatus | StudentStatus | AttendanceStatus | FeeInvoiceStatus | NotificationStatus;
 
 const VARIANTS: Record<Status, 'default' | 'secondary' | 'destructive' | 'outline'> = {
   APPLIED: 'secondary',
@@ -20,6 +26,10 @@ const VARIANTS: Record<Status, 'default' | 'secondary' | 'destructive' | 'outlin
   PARTIALLY_PAID: 'secondary',
   PAID: 'default',
   OVERDUE: 'destructive',
+  QUEUED: 'outline',
+  SENT: 'secondary',
+  DELIVERED: 'default',
+  FAILED: 'destructive',
 };
 
 export function StatusBadge({ status }: { status: Status }) {

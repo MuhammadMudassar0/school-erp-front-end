@@ -192,3 +192,37 @@ export interface RecordResultInput {
   marks?: number;
   letterGrade?: OALevelGrade;
 }
+
+export type NotificationChannel = 'WHATSAPP' | 'SMS' | 'PUSH';
+
+export type NotificationTemplate = 'FEE_REMINDER' | 'ATTENDANCE_ALERT' | 'CIRCULAR' | 'EXAM_RESULT' | 'GENERAL';
+
+export type NotificationStatus = 'QUEUED' | 'SENT' | 'DELIVERED' | 'FAILED';
+
+export interface Notification {
+  id: string;
+  tenantId: string;
+  recipientPhone: string;
+  channel: NotificationChannel;
+  template: NotificationTemplate;
+  payload: Record<string, string>;
+  status: NotificationStatus;
+  attempts: number;
+  failureReason: string | null;
+  sentAt: string | null;
+  deliveredAt: string | null;
+  createdAt: string;
+}
+
+export interface SendNotificationInput {
+  tenantId: string;
+  recipientPhone: string;
+  channel: NotificationChannel;
+  template: NotificationTemplate;
+  payload: Record<string, string>;
+}
+
+export interface UpdateDeliveryStatusInput {
+  status: 'DELIVERED' | 'FAILED';
+  failureReason?: string;
+}

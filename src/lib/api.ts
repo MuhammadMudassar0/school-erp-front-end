@@ -18,11 +18,16 @@ import type {
   FeePayment,
   MarkAttendanceInput,
   MarkBulkAttendanceInput,
+  Notification,
+  NotificationChannel,
+  NotificationStatus,
   PromoteStudentInput,
   RecordPaymentInput,
   RecordResultInput,
+  SendNotificationInput,
   Student,
   StudentStatus,
+  UpdateDeliveryStatusInput,
 } from './types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
@@ -142,4 +147,20 @@ export const examsApi = {
   rankList: (examId: string) => request<ExamRankListEntry[]>(`/exams/${examId}/rank-list`),
   resultsForStudent: (tenantId: string, studentId: string) =>
     request<ExamResultWithExam[]>(`/exams/results${buildQuery({ tenantId, studentId })}`),
+};
+
+export const notificationsApi = {
+  list: (
+    tenantId: string,
+    filters?: { recipientPhone?: string; channel?: NotificationChannel; status?: NotificationStatus },
+  ) => request<Notification[]>(`/notifications${buildQuery({ tenantId, ...filters })}`),
+  get: (id: string) => request<Notification>(`/notifications/${id}`),
+  send: (input: SendNotificationInput) =>
+    request<Notification>('/notifications', { method: 'POST', body: JSON.stringify(input) }),
+  retry: (id: string) => request<Notification>(`/notifications/${id}/retry`, { method: 'POST' }),
+  updateDeliveryStatus: (id: string, input: UpdateDeliveryStatusInput) =>
+    request<Notification>(`/notifications/${id}/delivery-status`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
 };
