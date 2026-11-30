@@ -64,3 +64,43 @@ export interface PromoteStudentInput {
   classLabel: string;
   section?: string;
 }
+
+export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'LEAVE';
+
+export type CapturedBy = 'biometric' | 'rfid' | 'qr' | 'manual' | 'facial';
+
+export interface AttendanceRecord {
+  id: string;
+  tenantId: string;
+  studentId: string;
+  date: string;
+  status: AttendanceStatus;
+  capturedBy: CapturedBy;
+  createdAt: string;
+}
+
+export interface MarkAttendanceInput {
+  tenantId: string;
+  studentId: string;
+  date: string;
+  status: AttendanceStatus;
+  capturedBy: CapturedBy;
+}
+
+export interface MarkBulkAttendanceInput {
+  tenantId: string;
+  date: string;
+  capturedBy: CapturedBy;
+  records: Array<{ studentId: string; status: AttendanceStatus }>;
+}
+
+export interface AttendanceSummary {
+  tenantId: string;
+  studentId: string;
+  totalDays: number;
+  present: number;
+  absent: number;
+  late: number;
+  leave: number;
+  attendancePercentage: number;
+}

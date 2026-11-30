@@ -1,7 +1,7 @@
 import { Badge } from '@/components/ui/badge';
-import type { AdmissionStatus, StudentStatus } from '@/lib/types';
+import type { AdmissionStatus, AttendanceStatus, StudentStatus } from '@/lib/types';
 
-type Status = AdmissionStatus | StudentStatus;
+type Status = AdmissionStatus | StudentStatus | AttendanceStatus;
 
 const VARIANTS: Record<Status, 'default' | 'secondary' | 'destructive' | 'outline'> = {
   APPLIED: 'secondary',
@@ -12,6 +12,10 @@ const VARIANTS: Record<Status, 'default' | 'secondary' | 'destructive' | 'outlin
   ACTIVE: 'default',
   GRADUATED: 'secondary',
   TRANSFERRED_OUT: 'outline',
+  PRESENT: 'default',
+  ABSENT: 'destructive',
+  LATE: 'secondary',
+  LEAVE: 'outline',
 };
 
 export function StatusBadge({ status }: { status: Status }) {

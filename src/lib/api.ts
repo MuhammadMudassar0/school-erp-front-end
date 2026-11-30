@@ -1,8 +1,13 @@
 import type {
   Admission,
   AdmissionStatus,
+  AttendanceRecord,
+  AttendanceStatus,
+  AttendanceSummary,
   CreateAdmissionInput,
   CreateStudentInput,
+  MarkAttendanceInput,
+  MarkBulkAttendanceInput,
   PromoteStudentInput,
   Student,
   StudentStatus,
@@ -77,4 +82,22 @@ export const studentsApi = {
     request<Student>(`/sis/students/${id}/graduate`, { method: 'PATCH' }),
   transferOut: (id: string) =>
     request<Student>(`/sis/students/${id}/transfer-out`, { method: 'PATCH' }),
+};
+
+export const attendanceApi = {
+  list: (
+    tenantId: string,
+    filters?: { studentId?: string; status?: AttendanceStatus; from?: string; to?: string },
+  ) =>
+    request<AttendanceRecord[]>(`/attendance${buildQuery({ tenantId, ...filters })}`),
+  get: (id: string) => request<AttendanceRecord>(`/attendance/${id}`),
+  mark: (input: MarkAttendanceInput) =>
+    request<AttendanceRecord>('/attendance', { method: 'POST', body: JSON.stringify(input) }),
+  markBulk: (input: MarkBulkAttendanceInput) =>
+    request<AttendanceRecord[]>('/attendance/bulk', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  summary: (tenantId: string, studentId: string) =>
+    request<AttendanceSummary>(`/attendance/summary${buildQuery({ tenantId, studentId })}`),
 };
