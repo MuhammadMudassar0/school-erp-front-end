@@ -40,7 +40,7 @@ export function AppHeader() {
     return (
       <header className="border-b">
         <div className="mx-auto flex max-w-5xl items-center px-4 py-3">
-          <span className="font-semibold">School ERP</span>
+          <span className="font-heading text-lg font-semibold">School ERP</span>
         </div>
       </header>
     );
@@ -51,15 +51,15 @@ export function AppHeader() {
   return (
     <header className="border-b">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-3">
-        <nav className="flex flex-wrap items-center gap-4">
-          <span className="font-semibold">School ERP</span>
+        <nav className="flex flex-wrap items-center gap-5">
+          <span className="font-heading text-lg font-semibold">School ERP</span>
           {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               className={cn(
-                'text-sm text-muted-foreground hover:text-foreground',
-                pathname === link.href && 'text-foreground font-medium',
+                'border-b-2 border-transparent pb-0.5 text-sm text-muted-foreground hover:text-foreground',
+                pathname === link.href && 'border-(--brass) font-medium text-foreground',
               )}
             >
               {link.label}
