@@ -17,6 +17,7 @@ const ROLES: UserRole[] = [
   'SUPER_ADMIN',
   'TRUST_ADMIN',
   'CAMPUS_ADMIN',
+  'PRINCIPAL',
   'TEACHER',
   'ACCOUNTANT',
   'PARENT',
@@ -30,12 +31,25 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<UserRole>('CAMPUS_ADMIN');
+  const [studentId, setStudentId] = useState('');
+  const [childStudentIds, setChildStudentIds] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit() {
     setSubmitting(true);
     try {
-      await register({ tenantId, email, password, role, phone: phone || undefined });
+      await register({
+        tenantId,
+        email,
+        password,
+        role,
+        phone: phone || undefined,
+        studentId: role === 'STUDENT' && studentId ? studentId : undefined,
+        childStudentIds:
+          role === 'PARENT' && childStudentIds
+            ? childStudentIds.split(',').map((id) => id.trim()).filter(Boolean)
+            : undefined,
+      });
       toast.success('Account created');
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Failed to register');
@@ -79,6 +93,32 @@ export default function RegisterPage() {
               </SelectContent>
             </Select>
           </div>
+          {role === 'STUDENT' && (
+            <div className="grid gap-1.5">
+              <Label>Student ID (optional)</Label>
+              <Input
+                value={studentId}
+                onChange={(e) => setStudentId(e.target.value)}
+                placeholder="existing Student record id to link"
+              />
+              <p className="text-xs text-muted-foreground">
+                Links this login to an existing student record so it only ever sees that student&apos;s own data.
+              </p>
+            </div>
+          )}
+          {role === 'PARENT' && (
+            <div className="grid gap-1.5">
+              <Label>Child student ID(s) (optional)</Label>
+              <Input
+                value={childStudentIds}
+                onChange={(e) => setChildStudentIds(e.target.value)}
+                placeholder="comma-separated Student record ids"
+              />
+              <p className="text-xs text-muted-foreground">
+                Links this login to one or more children so it only ever sees their data.
+              </p>
+            </div>
+          )}
           <Button onClick={handleSubmit} disabled={submitting} className="w-full">
             {submitting ? 'Creating account...' : 'Create account'}
           </Button>

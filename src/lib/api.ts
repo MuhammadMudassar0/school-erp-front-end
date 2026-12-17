@@ -1,14 +1,30 @@
 import type {
   Admission,
   AdmissionStatus,
+  AllocateRoomInput,
+  AssignTeacherInput,
   AttendanceRecord,
   AttendanceStatus,
   AttendanceSummary,
   AuthTokens,
+  Book,
+  BookCheckout,
+  CheckoutBookInput,
+  ClassTeacherAssignment,
+  ComplianceFiling,
+  ComplianceFilingStatus,
   CreateAdmissionInput,
+  CreateBookInput,
   CreateExamInput,
   CreateFeeInvoiceInput,
+  CreateFilingInput,
+  CreateItemInput,
+  CreateRoomInput,
+  CreateRouteInput,
+  CreateStaffInput,
   CreateStudentInput,
+  CreateSubjectInput,
+  CreateVehicleInput,
   Exam,
   ExamRankListEntry,
   ExamResult,
@@ -17,6 +33,7 @@ import type {
   FeeInvoice,
   FeeInvoiceStatus,
   FeePayment,
+  InventoryItem,
   LoginInput,
   MarkAttendanceInput,
   MarkBulkAttendanceInput,
@@ -26,12 +43,22 @@ import type {
   PromoteStudentInput,
   RecordPaymentInput,
   RecordResultInput,
+  RecordStockMovementInput,
   RegisterInput,
+  Room,
+  RoomAllocation,
+  Route,
   SendNotificationInput,
+  StaffMember,
+  StaffStatus,
+  StockMovement,
   Student,
   StudentStatus,
+  Subject,
   UpdateDeliveryStatusInput,
+  UpdateFilingStatusInput,
   User,
+  Vehicle,
 } from './types';
 import { clearToken, getToken } from './auth-token';
 
@@ -123,8 +150,21 @@ export const studentsApi = {
     request<Student>(`/sis/students/${id}/transfer-out`, { method: 'PATCH' }),
 };
 
+export const subjectsApi = {
+  list: (classLabel?: string) => request<Subject[]>(`/subjects${buildQuery({ classLabel })}`),
+  create: (input: CreateSubjectInput) =>
+    request<Subject>('/subjects', { method: 'POST', body: JSON.stringify(input) }),
+  assignTeacher: (input: AssignTeacherInput) =>
+    request<ClassTeacherAssignment>('/subjects/assignments', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  listAssignments: (filters?: { teacherId?: string; classLabel?: string }) =>
+    request<ClassTeacherAssignment[]>(`/subjects/assignments/list${buildQuery({ ...filters })}`),
+};
+
 export const attendanceApi = {
-  list: (filters?: { studentId?: string; status?: AttendanceStatus; from?: string; to?: string }) =>
+  list: (filters?: { studentId?: string; subjectId?: string; status?: AttendanceStatus; from?: string; to?: string }) =>
     request<AttendanceRecord[]>(`/attendance${buildQuery({ ...filters })}`),
   get: (id: string) => request<AttendanceRecord>(`/attendance/${id}`),
   mark: (input: MarkAttendanceInput) =>
@@ -134,8 +174,8 @@ export const attendanceApi = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
-  summary: (studentId: string) =>
-    request<AttendanceSummary>(`/attendance/summary${buildQuery({ studentId })}`),
+  summary: (studentId?: string, subjectId?: string) =>
+    request<AttendanceSummary>(`/attendance/summary${buildQuery({ studentId, subjectId })}`),
 };
 
 export const feesApi = {
@@ -163,7 +203,7 @@ export const examsApi = {
       body: JSON.stringify(input),
     }),
   rankList: (examId: string) => request<ExamRankListEntry[]>(`/exams/${examId}/rank-list`),
-  resultsForStudent: (studentId: string) =>
+  resultsForStudent: (studentId?: string) =>
     request<ExamResultWithExam[]>(`/exams/results${buildQuery({ studentId })}`),
 };
 
@@ -176,6 +216,78 @@ export const notificationsApi = {
   retry: (id: string) => request<Notification>(`/notifications/${id}/retry`, { method: 'POST' }),
   updateDeliveryStatus: (id: string, input: UpdateDeliveryStatusInput) =>
     request<Notification>(`/notifications/${id}/delivery-status`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+};
+
+export const hrApi = {
+  list: (filters?: { department?: string; status?: StaffStatus }) =>
+    request<StaffMember[]>(`/hr/staff${buildQuery({ ...filters })}`),
+  get: (id: string) => request<StaffMember>(`/hr/staff/${id}`),
+  create: (input: CreateStaffInput) =>
+    request<StaffMember>('/hr/staff', { method: 'POST', body: JSON.stringify(input) }),
+  updateStatus: (id: string, status: StaffStatus) =>
+    request<StaffMember>(`/hr/staff/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+};
+
+export const libraryApi = {
+  listBooks: () => request<Book[]>('/library/books'),
+  getBook: (id: string) => request<Book>(`/library/books/${id}`),
+  createBook: (input: CreateBookInput) =>
+    request<Book>('/library/books', { method: 'POST', body: JSON.stringify(input) }),
+  checkout: (input: CheckoutBookInput) =>
+    request<BookCheckout>('/library/checkouts', { method: 'POST', body: JSON.stringify(input) }),
+  returnBook: (checkoutId: string) =>
+    request<BookCheckout>(`/library/checkouts/${checkoutId}/return`, { method: 'POST' }),
+  listCheckouts: (filters?: { studentId?: string; bookId?: string }) =>
+    request<BookCheckout[]>(`/library/checkouts${buildQuery({ ...filters })}`),
+};
+
+export const transportApi = {
+  listRoutes: () => request<Route[]>('/transport/routes'),
+  getRoute: (id: string) => request<Route>(`/transport/routes/${id}`),
+  createRoute: (input: CreateRouteInput) =>
+    request<Route>('/transport/routes', { method: 'POST', body: JSON.stringify(input) }),
+  listVehicles: () => request<Vehicle[]>('/transport/vehicles'),
+  createVehicle: (input: CreateVehicleInput) =>
+    request<Vehicle>('/transport/vehicles', { method: 'POST', body: JSON.stringify(input) }),
+};
+
+export const hostelApi = {
+  listRooms: () => request<Room[]>('/hostel/rooms'),
+  getRoom: (id: string) => request<Room>(`/hostel/rooms/${id}`),
+  createRoom: (input: CreateRoomInput) =>
+    request<Room>('/hostel/rooms', { method: 'POST', body: JSON.stringify(input) }),
+  allocate: (input: AllocateRoomInput) =>
+    request<RoomAllocation>('/hostel/allocations', { method: 'POST', body: JSON.stringify(input) }),
+  vacate: (allocationId: string) =>
+    request<RoomAllocation>(`/hostel/allocations/${allocationId}/vacate`, { method: 'POST' }),
+  listAllocations: (filters?: { studentId?: string; roomId?: string }) =>
+    request<RoomAllocation[]>(`/hostel/allocations${buildQuery({ ...filters })}`),
+};
+
+export const inventoryApi = {
+  list: (category?: string) => request<InventoryItem[]>(`/inventory/items${buildQuery({ category })}`),
+  get: (id: string) => request<InventoryItem>(`/inventory/items/${id}`),
+  create: (input: CreateItemInput) =>
+    request<InventoryItem>('/inventory/items', { method: 'POST', body: JSON.stringify(input) }),
+  recordMovement: (itemId: string, input: RecordStockMovementInput) =>
+    request<StockMovement>(`/inventory/items/${itemId}/movements`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  listMovements: (itemId: string) => request<StockMovement[]>(`/inventory/items/${itemId}/movements`),
+};
+
+export const complianceApi = {
+  list: (filters?: { province?: string; status?: ComplianceFilingStatus }) =>
+    request<ComplianceFiling[]>(`/compliance/filings${buildQuery({ ...filters })}`),
+  get: (id: string) => request<ComplianceFiling>(`/compliance/filings/${id}`),
+  create: (input: CreateFilingInput) =>
+    request<ComplianceFiling>('/compliance/filings', { method: 'POST', body: JSON.stringify(input) }),
+  updateStatus: (id: string, input: UpdateFilingStatusInput) =>
+    request<ComplianceFiling>(`/compliance/filings/${id}/status`, {
       method: 'PATCH',
       body: JSON.stringify(input),
     }),

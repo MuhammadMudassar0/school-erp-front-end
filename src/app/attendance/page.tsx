@@ -16,8 +16,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { EmptyState } from '@/components/empty-state';
 import { LabeledField } from '@/components/labeled-field';
 import { StatusBadge } from '@/components/status-badge';
+import { StudentPicker } from '@/components/student-picker';
+import { SubjectPicker } from '@/components/subject-picker';
 import { useResourceList } from '@/hooks/use-resource-list';
+import { useAuth } from '@/lib/auth-context';
 import { ApiError, attendanceApi, studentsApi } from '@/lib/api';
+import { isStaff } from '@/lib/roles';
 import type { AttendanceStatus, AttendanceSummary, CapturedBy } from '@/lib/types';
 
 const ATTENDANCE_STATUSES: AttendanceStatus[] = ['PRESENT', 'ABSENT', 'LATE', 'LEAVE'];
@@ -25,7 +29,10 @@ const CAPTURE_METHODS: CapturedBy[] = ['manual', 'biometric', 'rfid', 'qr', 'fac
 const STATUS_FILTERS: Array<'ALL' | AttendanceStatus> = ['ALL', ...ATTENDANCE_STATUSES];
 
 export default function AttendancePage() {
-  // Bulk marking
+  const { user } = useAuth();
+  const canMark = !!user && isStaff(user.role);
+
+  // Bulk marking (staff only)
   const [markDate, setMarkDate] = useState('');
   useEffect(() => {
     // new Date() must not run during prerender (Next.js Cache Components
@@ -35,6 +42,7 @@ export default function AttendancePage() {
     setMarkDate(new Date().toISOString().slice(0, 10));
   }, []);
   const [markClassFilter, setMarkClassFilter] = useState('');
+  const [markSubjectId, setMarkSubjectId] = useState('');
   const [capturedBy, setCapturedBy] = useState<CapturedBy>('manual');
   const [statuses, setStatuses] = useState<Record<string, AttendanceStatus>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -46,6 +54,7 @@ export default function AttendancePage() {
 
   // Attendance log
   const [logStudentId, setLogStudentId] = useState('');
+  const [logSubjectId, setLogSubjectId] = useState('');
   const [logStatusFilter, setLogStatusFilter] = useState<'ALL' | AttendanceStatus>('ALL');
   const [logFrom, setLogFrom] = useState('');
   const [logTo, setLogTo] = useState('');
@@ -54,20 +63,26 @@ export default function AttendancePage() {
     () =>
       attendanceApi.list({
         studentId: logStudentId || undefined,
+        subjectId: logSubjectId === 'ALL' || !logSubjectId ? undefined : logSubjectId,
         status: logStatusFilter === 'ALL' ? undefined : logStatusFilter,
         from: logFrom || undefined,
         to: logTo || undefined,
       }),
-    [logStudentId, logStatusFilter, logFrom, logTo],
+    [logStudentId, logSubjectId, logStatusFilter, logFrom, logTo],
   );
 
   // Summary lookup — deliberately a manual, button-triggered fetch rather than
   // useResourceList: this is a one-off lookup, not data kept in sync with filters.
   const [summaryStudentId, setSummaryStudentId] = useState('');
+  const [summarySubjectId, setSummarySubjectId] = useState('');
   const [summary, setSummary] = useState<AttendanceSummary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
 
   async function handleSubmitBulk() {
+    if (!markSubjectId) {
+      toast.error('Pick a subject first');
+      return;
+    }
     const records = roster.data.map((student) => ({
       studentId: student.id,
       status: statuses[student.id] ?? 'PRESENT',
@@ -78,7 +93,13 @@ export default function AttendancePage() {
     }
     setSubmitting(true);
     try {
-      await attendanceApi.markBulk({ date: markDate, capturedBy, records });
+      await attendanceApi.markBulk({
+        subjectId: markSubjectId,
+        classLabel: markClassFilter,
+        date: markDate,
+        capturedBy,
+        records,
+      });
       toast.success(`Marked attendance for ${records.length} student(s)`);
       log.refetch();
     } catch (err) {
@@ -89,11 +110,15 @@ export default function AttendancePage() {
   }
 
   async function handleLookupSummary() {
-    if (!summaryStudentId) return;
+    // A STUDENT caller may omit studentId entirely — the API resolves it to
+    // their own linked record.
+    if (!summaryStudentId && user?.role !== 'STUDENT') return;
     setSummaryLoading(true);
     setSummary(null);
     try {
-      setSummary(await attendanceApi.summary(summaryStudentId));
+      setSummary(
+        await attendanceApi.summary(summaryStudentId || undefined, summarySubjectId === 'ALL' ? undefined : summarySubjectId || undefined),
+      );
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Failed to load summary');
     } finally {
@@ -107,90 +132,96 @@ export default function AttendancePage() {
         <h1 className="text-xl font-semibold">Attendance</h1>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Mark attendance</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <LabeledField label="Date" type="date" value={markDate} onChange={setMarkDate} />
-            <Input
-              placeholder="Filter by class"
-              value={markClassFilter}
-              onChange={(e) => setMarkClassFilter(e.target.value)}
-              className="h-9 w-40"
-            />
-            <div className="grid gap-1.5">
-              <span className="text-sm text-muted-foreground">Captured by</span>
-              <Select value={capturedBy} onValueChange={(v) => setCapturedBy(v as CapturedBy)}>
-                <SelectTrigger className="w-36">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {CAPTURE_METHODS.map((method) => (
-                    <SelectItem key={method} value={method}>
-                      {method}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+      {canMark && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Mark attendance</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-wrap items-end gap-3">
+              <LabeledField label="Date" type="date" value={markDate} onChange={setMarkDate} />
+              <Input
+                placeholder="Class (e.g. Grade 2)"
+                value={markClassFilter}
+                onChange={(e) => setMarkClassFilter(e.target.value)}
+                className="h-9 w-40"
+              />
+              <div className="grid gap-1.5">
+                <span className="text-sm text-muted-foreground">Subject</span>
+                <SubjectPicker value={markSubjectId} onChange={setMarkSubjectId} classLabel={markClassFilter} />
+              </div>
+              <div className="grid gap-1.5">
+                <span className="text-sm text-muted-foreground">Captured by</span>
+                <Select value={capturedBy} onValueChange={(v) => setCapturedBy(v as CapturedBy)}>
+                  <SelectTrigger className="w-36">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CAPTURE_METHODS.map((method) => (
+                      <SelectItem key={method} value={method}>
+                        {method}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button onClick={handleSubmitBulk} disabled={submitting || roster.data.length === 0}>
+                {submitting ? 'Marking...' : 'Submit attendance'}
+              </Button>
             </div>
-            <Button onClick={handleSubmitBulk} disabled={submitting || roster.data.length === 0}>
-              {submitting ? 'Marking...' : 'Submit attendance'}
-            </Button>
-          </div>
 
-          {roster.loading && <EmptyState message="Loading students..." />}
-          {roster.error && <EmptyState message={roster.error} />}
-          {!roster.loading && !roster.error && roster.data.length === 0 && (
-            <EmptyState message="No active students found for this filter." />
-          )}
+            {roster.loading && <EmptyState message="Loading students..." />}
+            {roster.error && <EmptyState message={roster.error} />}
+            {!roster.loading && !roster.error && roster.data.length === 0 && (
+              <EmptyState message="No active students found for this filter." />
+            )}
 
-          {!roster.loading && !roster.error && roster.data.length > 0 && (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Class</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {roster.data.map((student) => (
-                  <TableRow key={student.id}>
-                    <TableCell>
-                      {student.firstName} {student.lastName}
-                    </TableCell>
-                    <TableCell>
-                      {student.classLabel}
-                      {student.section ? ` - ${student.section}` : ''}
-                    </TableCell>
-                    <TableCell>
-                      <Select
-                        value={statuses[student.id] ?? 'PRESENT'}
-                        onValueChange={(v) =>
-                          setStatuses((prev) => ({ ...prev, [student.id]: v as AttendanceStatus }))
-                        }
-                      >
-                        <SelectTrigger className="w-32">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {ATTENDANCE_STATUSES.map((s) => (
-                            <SelectItem key={s} value={s}>
-                              {s}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </TableCell>
+            {!roster.loading && !roster.error && roster.data.length > 0 && (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Class</TableHead>
+                    <TableHead>Status</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+                </TableHeader>
+                <TableBody>
+                  {roster.data.map((student) => (
+                    <TableRow key={student.id}>
+                      <TableCell>
+                        {student.firstName} {student.lastName}
+                      </TableCell>
+                      <TableCell>
+                        {student.classLabel}
+                        {student.section ? ` - ${student.section}` : ''}
+                      </TableCell>
+                      <TableCell>
+                        <Select
+                          value={statuses[student.id] ?? 'PRESENT'}
+                          onValueChange={(v) =>
+                            setStatuses((prev) => ({ ...prev, [student.id]: v as AttendanceStatus }))
+                          }
+                        >
+                          <SelectTrigger className="w-32">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {ATTENDANCE_STATUSES.map((s) => (
+                              <SelectItem key={s} value={s}>
+                                {s}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -198,12 +229,14 @@ export default function AttendancePage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-end gap-3">
-            <Input
-              placeholder="Student ID"
-              value={logStudentId}
-              onChange={(e) => setLogStudentId(e.target.value)}
-              className="h-9 w-48"
-            />
+            <div className="grid gap-1.5">
+              <span className="text-sm text-muted-foreground">Student</span>
+              <StudentPicker value={logStudentId} onChange={setLogStudentId} allowAll />
+            </div>
+            <div className="grid gap-1.5">
+              <span className="text-sm text-muted-foreground">Subject</span>
+              <SubjectPicker value={logSubjectId} onChange={setLogSubjectId} allowAll />
+            </div>
             <LabeledField label="From" type="date" value={logFrom} onChange={setLogFrom} />
             <LabeledField label="To" type="date" value={logTo} onChange={setLogTo} />
             <div className="grid gap-1.5">
@@ -238,6 +271,7 @@ export default function AttendancePage() {
                 <TableRow>
                   <TableHead>Date</TableHead>
                   <TableHead>Student ID</TableHead>
+                  <TableHead>Subject ID</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Captured by</TableHead>
                 </TableRow>
@@ -247,6 +281,7 @@ export default function AttendancePage() {
                   <TableRow key={record.id}>
                     <TableCell>{record.date.slice(0, 10)}</TableCell>
                     <TableCell className="font-mono text-xs">{record.studentId}</TableCell>
+                    <TableCell className="font-mono text-xs">{record.subjectId}</TableCell>
                     <TableCell>
                       <StatusBadge status={record.status} />
                     </TableCell>
@@ -264,14 +299,19 @@ export default function AttendancePage() {
           <CardTitle>Student summary</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-end gap-3">
-            <Input
-              placeholder="Student ID"
-              value={summaryStudentId}
-              onChange={(e) => setSummaryStudentId(e.target.value)}
-              className="h-9 w-48"
-            />
-            <Button onClick={handleLookupSummary} disabled={!summaryStudentId || summaryLoading}>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="grid gap-1.5">
+              <span className="text-sm text-muted-foreground">Student</span>
+              <StudentPicker value={summaryStudentId} onChange={setSummaryStudentId} />
+            </div>
+            <div className="grid gap-1.5">
+              <span className="text-sm text-muted-foreground">Subject (optional)</span>
+              <SubjectPicker value={summarySubjectId} onChange={setSummarySubjectId} allowAll />
+            </div>
+            <Button
+              onClick={handleLookupSummary}
+              disabled={(!summaryStudentId && user?.role !== 'STUDENT') || summaryLoading}
+            >
               {summaryLoading ? 'Loading...' : 'Look up'}
             </Button>
           </div>

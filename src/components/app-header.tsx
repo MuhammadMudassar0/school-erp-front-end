@@ -4,16 +4,32 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth-context';
+import { ADMIN_ROLES, ROLE_LABELS, STAFF_ROLES } from '@/lib/roles';
 import { cn } from '@/lib/utils';
+import type { UserRole } from '@/lib/types';
 
-const LINKS = [
+interface NavLink {
+  href: string;
+  label: string;
+  // Omit to show to every signed-in role.
+  roles?: UserRole[];
+}
+
+const LINKS: NavLink[] = [
   { href: '/', label: 'Dashboard' },
-  { href: '/admissions', label: 'Admissions' },
-  { href: '/students', label: 'Students' },
+  { href: '/admissions', label: 'Admissions', roles: STAFF_ROLES },
+  { href: '/students', label: 'Students', roles: STAFF_ROLES },
   { href: '/attendance', label: 'Attendance' },
   { href: '/fees', label: 'Fees' },
   { href: '/exams', label: 'Exams' },
-  { href: '/notifications', label: 'Notifications' },
+  { href: '/notifications', label: 'Notifications', roles: STAFF_ROLES },
+  { href: '/subjects', label: 'Subjects', roles: ADMIN_ROLES },
+  { href: '/hr', label: 'HR', roles: ADMIN_ROLES },
+  { href: '/library', label: 'Library' },
+  { href: '/transport', label: 'Transport' },
+  { href: '/hostel', label: 'Hostel' },
+  { href: '/inventory', label: 'Inventory', roles: ADMIN_ROLES },
+  { href: '/compliance', label: 'Compliance', roles: ADMIN_ROLES },
 ];
 
 export function AppHeader() {
@@ -30,12 +46,14 @@ export function AppHeader() {
     );
   }
 
+  const links = LINKS.filter((link) => !link.roles || link.roles.includes(user.role));
+
   return (
     <header className="border-b">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-3">
-        <nav className="flex items-center gap-4">
+        <nav className="flex flex-wrap items-center gap-4">
           <span className="font-semibold">School ERP</span>
-          {LINKS.map((link) => (
+          {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
@@ -50,7 +68,7 @@ export function AppHeader() {
         </nav>
         <div className="flex items-center gap-3">
           <span className="text-xs text-muted-foreground">
-            {user.email} ({user.role})
+            {user.email} ({ROLE_LABELS[user.role]})
           </span>
           <Button variant="outline" size="sm" onClick={logout}>
             Log out
